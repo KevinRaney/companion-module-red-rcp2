@@ -152,6 +152,8 @@ class RedRCP2Instance extends InstanceBase {
 
 	async init(config) {
 		this.currentExposureAdjust = 0
+		this.currentIso = null
+		this.currentColorTemperature = null
 		this.lutSdi1Enabled = false
 		this.lutSdi2Enabled = false
 		this.cameraTypeNum  = 0  // 50=KOMODO, 51=V-RAPTOR, 52=V-RAPTOR XL, 53=KOMODO-X
@@ -602,11 +604,17 @@ class RedRCP2Instance extends InstanceBase {
 		switch (msg.id) {
 
 			case 'ISO':
-				this.variables.iso = (msg.cur && Number.isInteger(msg.cur.val)) ? String(msg.cur.val) : ''
+				if (msg.cur && Number.isInteger(msg.cur.val)) {
+					this.currentIso = msg.cur.val
+					this.variables.iso = String(msg.cur.val)
+				} else {
+					this.variables.iso = ''
+				}
 				break
 
 			case 'COLOR_TEMPERATURE':
 				if (msg.cur && Number.isInteger(msg.cur.val)) {
+					this.currentColorTemperature = msg.cur.val
 					this.variables.white_balance = msg.cur.val + 'K'
 				} else if (msg.display && msg.display.str) {
 					this.variables.white_balance = msg.display.str.replace(/\s*[Kk]?$/, '') + 'K'

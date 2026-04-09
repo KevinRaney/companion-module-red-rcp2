@@ -6,7 +6,20 @@ Type in the IP address of the RED camera. Works with all DSMC3 cameras (V-RAPTOR
 
 ---
 
-### v1.4.8 — What's New
+### What's New — Stream Deck Rotary Support
+
+New step-based actions designed for Stream Deck + (and other rotary surfaces):
+
+- **Increase ISO (Step)** / **Decrease ISO (Step)** — walks the 1/3-stop ISO ladder one rung per detent (configurable to 1/3, 1, or 2 stops per click). Uses the camera's reported ISO as the source of truth, snapping to the nearest rung if it ever drifts off-grid.
+- **Increase White Balance (Step)** / **Decrease White Balance (Step)** — adjusts COLOR_TEMPERATURE in 100K/200K/500K/1000K increments, clamped to the 2000K–10000K range RCP2 accepts.
+
+Bind the increase action to encoder rotate-right and the decrease action to encoder rotate-left. Both actions read the latest value pushed by the camera (via the existing `ISO` / `COLOR_TEMPERATURE` subscriptions), so they stay in sync if you also change the value on the camera body.
+
+The existing **Increase / Decrease Exposure Adjust** actions already work with rotary encoders the same way.
+
+---
+
+### v1.4.8
 
 Maintenance release addressing Bitfocus code review feedback. No new features — all changes are internal.
 
@@ -73,16 +86,22 @@ These changes keep CPU load flat and avoid large spikes during connect or heartb
 
 #### Camera Settings
 - Set ISO (100–25600, full 1/3-stop range)
+- Increase ISO (Step) — 1/3, 1, or 2 stop steps; bind to a Stream Deck encoder rotate-right
+- Decrease ISO (Step) — 1/3, 1, or 2 stop steps; bind to a Stream Deck encoder rotate-left
 - Set Record Format (Sensor Crop)
 - Set Sensor Frame Rate
 - Set White Balance (2000K–10000K)
+- Increase White Balance (Step) — 100K / 200K / 500K / 1000K; rotary-friendly
+- Decrease White Balance (Step) — 100K / 200K / 500K / 1000K; rotary-friendly
 - Set Tint
 - Set Exposure Adjust (Static)
-- Increase Exposure Adjust
-- Decrease Exposure Adjust
+- Increase Exposure Adjust — rotary-friendly
+- Decrease Exposure Adjust — rotary-friendly
 - Set Aperture (T-stop)
 - Set ND Filter
 - Set Record Mode (Normal, Timelapse, etc.)
+
+> **Stream Deck rotary encoders:** any action labelled "Increase / Decrease … (Step)" is designed for the rotate-left and rotate-right events of a Stream Deck + (or other rotary surface). Each detent advances the parameter by the configured step size. Pair the matching increase/decrease actions on the same encoder for click-up / click-down behaviour.
 
 #### Camera Identification
 - Set Camera ID
