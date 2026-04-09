@@ -16,6 +16,15 @@ const ISO_CHOICES = [
 	{ id: '25600', label: '25600' },
 ]
 
+// 1/3-stop ISO ladder as numbers — used by step-based increase/decrease actions
+// (Stream Deck rotary encoders, etc.). Order must match ISO_CHOICES.
+const ISO_LADDER = ISO_CHOICES.map((c) => parseInt(c.id, 10))
+
+// White balance bounds (Kelvin) — RED RCP2 accepts 2000K–10000K in 100K steps
+const WB_MIN_K  = 2000
+const WB_MAX_K  = 10000
+const WB_STEP_K = 100
+
 const TALLY_COLOR_CHOICES = [
 	{ id: '0',        label: 'Black' },   { id: '12517376', label: 'Red' },
 	{ id: '191',      label: 'Blue' },    { id: '48896',    label: 'Green' },
@@ -106,6 +115,59 @@ export function getActionDefinitions(self) {
 				if (!isNaN(value)) self.send({ type: 'rcp_set', id: 'COLOR_TEMPERATURE', value })
 			},
 		},
+		increase_white_balance: {
+			name: 'Increase White Balance (Step)',
+			description: 'Warm white balance up by N×100K. Bind to a Stream Deck encoder rotate-right.',
+			options: [{
+				type: 'dropdown', label: 'Step Size', id: 'step', default: '100',
+				choices: [
+					{ id: '100', label: '100K' },
+					{ id: '200', label: '200K' },
+					{ id: '500', label: '500K' },
+					{ id: '1000', label: '1000K' },
+				],
+			}],
+			callback: async (action, context) => {
+				const step = parseInt(await context.parseVariablesInString(action.options.step), 10)
+				if (isNaN(step) || step <= 0) return
+				if (self.currentColorTemperature == null) {
+					self.log('warn', 'Cannot step white balance — current value not yet known from camera')
+					return
+				}
+				// Snap current value to the 100K grid before stepping (camera should already be on grid).
+				const base = Math.round(self.currentColorTemperature / WB_STEP_K) * WB_STEP_K
+				const next = Math.min(WB_MAX_K, base + step)
+				if (next !== self.currentColorTemperature) {
+					self.send({ type: 'rcp_set', id: 'COLOR_TEMPERATURE', value: next })
+				}
+			},
+		},
+		decrease_white_balance: {
+			name: 'Decrease White Balance (Step)',
+			description: 'Cool white balance down by N×100K. Bind to a Stream Deck encoder rotate-left.',
+			options: [{
+				type: 'dropdown', label: 'Step Size', id: 'step', default: '100',
+				choices: [
+					{ id: '100', label: '100K' },
+					{ id: '200', label: '200K' },
+					{ id: '500', label: '500K' },
+					{ id: '1000', label: '1000K' },
+				],
+			}],
+			callback: async (action, context) => {
+				const step = parseInt(await context.parseVariablesInString(action.options.step), 10)
+				if (isNaN(step) || step <= 0) return
+				if (self.currentColorTemperature == null) {
+					self.log('warn', 'Cannot step white balance — current value not yet known from camera')
+					return
+				}
+				const base = Math.round(self.currentColorTemperature / WB_STEP_K) * WB_STEP_K
+				const next = Math.max(WB_MIN_K, base - step)
+				if (next !== self.currentColorTemperature) {
+					self.send({ type: 'rcp_set', id: 'COLOR_TEMPERATURE', value: next })
+				}
+			},
+		},
 
 		// ISO
 		set_iso: {
@@ -115,6 +177,66 @@ export function getActionDefinitions(self) {
 				const iso = parseInt(await context.parseVariablesInString(action.options.iso), 10)
 				if (isNaN(iso)) return
 				self.send({ type: 'rcp_set', id: 'ISO', value: iso })
+			},
+		},
+		increase_iso: {
+			name: 'Increase ISO (Step)',
+			description: 'Step ISO up the 1/3-stop ladder. Bind to a Stream Deck encoder rotate-right.',
+			options: [{
+				type: 'dropdown', label: 'Step Size', id: 'step', default: '1',
+				choices: [
+					{ id: '1', label: '1/3 stop' },
+					{ id: '3', label: '1 stop' },
+					{ id: '6', label: '2 stops' },
+				],
+			}],
+			callback: async (action, context) => {
+				const step = parseInt(await context.parseVariablesInString(action.options.step), 10)
+				if (isNaN(step) || step <= 0) return
+				if (self.currentIso == null) {
+					self.log('warn', 'Cannot step ISO — current value not yet known from camera')
+					return
+				}
+				// Find current rung (closest match), then advance.
+				let idx = ISO_LADDER.indexOf(self.currentIso)
+				if (idx < 0) {
+					// Snap to nearest rung if camera reports an off-ladder value
+					idx = ISO_LADDER.reduce((best, v, i) =>
+						Math.abs(v - self.currentIso) < Math.abs(ISO_LADDER[best] - self.currentIso) ? i : best, 0)
+				}
+				const next = Math.min(ISO_LADDER.length - 1, idx + step)
+				if (ISO_LADDER[next] !== self.currentIso) {
+					self.send({ type: 'rcp_set', id: 'ISO', value: ISO_LADDER[next] })
+				}
+			},
+		},
+		decrease_iso: {
+			name: 'Decrease ISO (Step)',
+			description: 'Step ISO down the 1/3-stop ladder. Bind to a Stream Deck encoder rotate-left.',
+			options: [{
+				type: 'dropdown', label: 'Step Size', id: 'step', default: '1',
+				choices: [
+					{ id: '1', label: '1/3 stop' },
+					{ id: '3', label: '1 stop' },
+					{ id: '6', label: '2 stops' },
+				],
+			}],
+			callback: async (action, context) => {
+				const step = parseInt(await context.parseVariablesInString(action.options.step), 10)
+				if (isNaN(step) || step <= 0) return
+				if (self.currentIso == null) {
+					self.log('warn', 'Cannot step ISO — current value not yet known from camera')
+					return
+				}
+				let idx = ISO_LADDER.indexOf(self.currentIso)
+				if (idx < 0) {
+					idx = ISO_LADDER.reduce((best, v, i) =>
+						Math.abs(v - self.currentIso) < Math.abs(ISO_LADDER[best] - self.currentIso) ? i : best, 0)
+				}
+				const next = Math.max(0, idx - step)
+				if (ISO_LADDER[next] !== self.currentIso) {
+					self.send({ type: 'rcp_set', id: 'ISO', value: ISO_LADDER[next] })
+				}
 			},
 		},
 
